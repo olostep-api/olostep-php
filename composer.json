@@ -1,0 +1,41 @@
+{
+    "name": "olostep/olostep-php",
+    "description": "PHP client for the Olostep API: scrapes, batches, crawls, maps, answers, searches, and stored content.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "olostep",
+        "sdk",
+        "api",
+        "scraping",
+        "crawling",
+        "search"
+    ],
+    "homepage": "https://github.com/olostep-api/olostep-php",
+    "support": {
+        "issues": "https://github.com/olostep-api/olostep-php/issues",
+        "source": "https://github.com/olostep-api/olostep-php",
+        "docs": "https://docs.olostep.com"
+    },
+    "require": {
+        "php": ">=8.2",
+        "php-64bit": ">=8.2",
+        "ext-filter": "*",
+        "ext-json": "*"
+    },
+    "suggest": {
+        "ext-curl": "Required by the default CurlTransport; not needed with an injected Transport"
+    },
+    "autoload": {
+        "psr-4": {
+            "Olostep\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "php tests/run.php",
+            "php tests/http.php",
+            "php tests/install.php"
+        ]
+    }
+}
