@@ -1,0 +1,7 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - examples
+    # The SDK checks its arguments at run time, so PHPDoc types are not taken as certain.
+    treatPhpDocTypesAsCertain: false
