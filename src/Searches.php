@@ -12,11 +12,12 @@ final class Searches extends Resource
     /**
      * Runs a search: POST /v1/searches. It is billable.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<SearchData>
      */
-    public function create(#[\SensitiveParameter] SearchRequest $request): APIResponse
+    public function create(#[\SensitiveParameter] SearchRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::POST, self::PATH, SearchData::class, body: $request);
+        return $this->client->request(Method::POST, self::PATH, SearchData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**

@@ -13,11 +13,12 @@ final class Crawls extends Resource
     /**
      * Starts a crawl: POST /v1/crawls. It is billable. Save the ID to read the crawl later.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<CrawlData>
      */
-    public function create(#[\SensitiveParameter] CrawlRequest $request): APIResponse
+    public function create(#[\SensitiveParameter] CrawlRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::POST, self::PATH, CrawlData::class, body: $request);
+        return $this->client->request(Method::POST, self::PATH, CrawlData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**

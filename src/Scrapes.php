@@ -12,11 +12,12 @@ final class Scrapes extends Resource
     /**
      * Scrapes a URL: POST /v1/scrapes. It is billable.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<ScrapeData>
      */
-    public function create(#[\SensitiveParameter] ScrapeRequest $request): APIResponse
+    public function create(#[\SensitiveParameter] ScrapeRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::POST, self::PATH, ScrapeData::class, body: $request);
+        return $this->client->request(Method::POST, self::PATH, ScrapeData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**

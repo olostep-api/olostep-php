@@ -32,6 +32,7 @@ final class SearchRequest extends BodyRequest
      * @param ?bool $zero_data_retention true keeps no search result on the server: the result comes back inline in
      *     result.json_content, and the query is stored as "[redacted]"; it cannot be combined with storage or
      *     scrape_options
+     * @param array<array-key,mixed>|string|Clear|null $metadata
      * @param array<string,mixed> $extra
      */
     public function __construct(
@@ -44,6 +45,7 @@ final class SearchRequest extends BodyRequest
         #[\SensitiveParameter] public readonly ?array $storage = null,
         #[\SensitiveParameter] public readonly ?SearchCategory $category = null,
         public readonly ?bool $zero_data_retention = null,
+        #[\SensitiveParameter] public readonly array|string|Clear|null $metadata = null,
         #[\SensitiveParameter] public readonly array $extra = [],
     ) {
         if ($query !== null && trim($query) === '') {
@@ -56,6 +58,7 @@ final class SearchRequest extends BodyRequest
             throw new \InvalidArgumentException('zero_data_retention cannot be combined with storage or scrape_options.');
         }
         self::validateOptions($limit, $include_domains, $exclude_domains, $scrape_options, $storage);
+        Validate::clearableMetadata($metadata, allow_null_values: false, count_keys: true);
     }
 
     /**
@@ -93,6 +96,6 @@ final class SearchRequest extends BodyRequest
 
     protected function objectFields(): array
     {
-        return ['scrape_options', 'storage'];
+        return ['scrape_options', 'storage', 'metadata'];
     }
 }

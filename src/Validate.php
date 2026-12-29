@@ -17,6 +17,8 @@ final class Validate
     private const MAX_METADATA_PAIRS = 50;
     private const MAX_METADATA_KEY_LENGTH = 40;
     private const MAX_METADATA_VALUE_LENGTH = 500;
+    private const METADATA_KEY_FORBIDDEN = '/[\[\]]/';
+    private const WEBHOOK_ID_PATTERN = '/^webhook_[a-zA-Z0-9_-]+$/';
     private const COUNTRY_CODE_LENGTH = 2;
     private const URL_SCHEMES = ['http', 'https'];
 
@@ -45,6 +47,68 @@ final class Validate
             if (self::characters($item) > self::MAX_METADATA_VALUE_LENGTH) {
                 throw new \InvalidArgumentException(sprintf('Metadata values can have at most %d characters.', self::MAX_METADATA_VALUE_LENGTH));
             }
+        }
+    }
+
+    /**
+     * Clearable metadata union: an object of scalar values (string, finite number, boolean, or null on updates),
+     * an empty string "", Clear::Null (sent as JSON null), or PHP null (omitted). Keys have at most 40 characters and
+     * cannot contain '[' or ']'.
+     *
+     * @param array<array-key,mixed>|string|Clear|null $value
+     */
+    public static function clearableMetadata(#[\SensitiveParameter] array|string|Clear|null $value, bool $allow_null_values = false, bool $count_keys = true): void
+    {
+        if ($value === null || $value instanceof Clear) {
+            return;
+        }
+        if (is_string($value)) {
+            if ($value !== '') {
+                throw new \InvalidArgumentException('String metadata must be the empty string "" to clear metadata.');
+            }
+            return;
+        }
+        if ($count_keys && count($value) > self::MAX_METADATA_PAIRS) {
+            throw new \InvalidArgumentException(sprintf('Metadata can have at most %d keys.', self::MAX_METADATA_PAIRS));
+        }
+        foreach ($value as $key => $item) {
+            $key_str = (string) $key;
+            if (self::characters($key_str) > self::MAX_METADATA_KEY_LENGTH) {
+                throw new \InvalidArgumentException(sprintf('Metadata keys can have at most %d characters.', self::MAX_METADATA_KEY_LENGTH));
+            }
+            if (preg_match(self::METADATA_KEY_FORBIDDEN, $key_str) === 1) {
+                throw new \InvalidArgumentException('Metadata keys must not contain "[" or "]".');
+            }
+            if ($item === null) {
+                if (!$allow_null_values) {
+                    throw new \InvalidArgumentException('Metadata values on create must be strings, finite numbers, or booleans.');
+                }
+                continue;
+            }
+            if (is_string($item)) {
+                if (self::characters($item) > self::MAX_METADATA_VALUE_LENGTH) {
+                    throw new \InvalidArgumentException(sprintf('Metadata values can have at most %d characters.', self::MAX_METADATA_VALUE_LENGTH));
+                }
+                continue;
+            }
+            if (is_int($item) || is_bool($item)) {
+                continue;
+            }
+            if (is_float($item)) {
+                if (!is_finite($item)) {
+                    throw new \InvalidArgumentException('Metadata number values must be finite.');
+                }
+                continue;
+            }
+            throw new \InvalidArgumentException('Metadata values must be strings, finite numbers, booleans, or null on update.');
+        }
+    }
+
+    /** A team webhook subscription ID, matching webhook_[a-zA-Z0-9_-]+. */
+    public static function webhookId(#[\SensitiveParameter] string $value, string $name = 'webhook.id'): void
+    {
+        if (preg_match(self::WEBHOOK_ID_PATTERN, $value) !== 1) {
+            throw new \InvalidArgumentException("$name must match webhook_[a-zA-Z0-9_-]+.");
         }
     }
 

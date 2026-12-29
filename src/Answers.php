@@ -12,11 +12,12 @@ final class Answers extends Resource
     /**
      * Asks for an answer: POST /v1/answers. It is billable.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<AnswerData>
      */
-    public function create(#[\SensitiveParameter] AnswerRequest $request): APIResponse
+    public function create(#[\SensitiveParameter] AnswerRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::POST, self::PATH, AnswerData::class, body: $request);
+        return $this->client->request(Method::POST, self::PATH, AnswerData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**

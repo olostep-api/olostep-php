@@ -29,4 +29,17 @@ abstract class Resource
         }
         return rawurlencode($id);
     }
+
+    /**
+     * Builds the optional Idempotency-Key header array for write endpoints.
+     *
+     * @return ?array<string,string>
+     */
+    protected static function idempotencyHeaders(#[\SensitiveParameter] ?string $idempotency_key): ?array
+    {
+        if ($idempotency_key === null) {
+            return null;
+        }
+        return [Client::HEADER_IDEMPOTENCY_KEY => $idempotency_key];
+    }
 }

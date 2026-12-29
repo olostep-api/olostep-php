@@ -30,6 +30,7 @@ final class ScrapeRequest extends BodyRequest
      * @param ?array<string,mixed> $screen_size
      * @param bool|array<string,mixed>|null $screenshot true, or screenshot options
      * @param ?array<string,mixed> $storage
+     * @param array<array-key,mixed>|string|Clear|null $metadata
      * @param array<string,mixed> $extra
      */
     public function __construct(
@@ -48,6 +49,7 @@ final class ScrapeRequest extends BodyRequest
         #[\SensitiveParameter] public readonly ?array $screen_size = null,
         #[\SensitiveParameter] public readonly bool|array|null $screenshot = null,
         #[\SensitiveParameter] public readonly ?array $storage = null,
+        #[\SensitiveParameter] public readonly array|string|Clear|null $metadata = null,
         #[\SensitiveParameter] public readonly array $extra = [],
     ) {
         Validate::url($url_to_scrape, 'url_to_scrape');
@@ -63,15 +65,19 @@ final class ScrapeRequest extends BodyRequest
         Validate::storage($storage);
         if ($parser !== null) {
             Validate::nestedString($parser, 'id', 'parser');
+            if (Validate::has($parser, 'auto', 'parser') && !is_bool($parser['auto'])) {
+                throw new \InvalidArgumentException('parser.auto must be a boolean.');
+            }
         }
         if (is_array($screenshot)) {
             Validate::objectArray($screenshot, 'screenshot');
         }
+        Validate::clearableMetadata($metadata, allow_null_values: false, count_keys: true);
     }
 
     protected function objectFields(): array
     {
-        return ['parser', 'llm_extract', 'links_on_page', 'screen_size', 'screenshot', 'storage'];
+        return ['parser', 'llm_extract', 'links_on_page', 'screen_size', 'screenshot', 'storage', 'metadata'];
     }
 
     /** @param string|array<array-key,mixed>|null $value */

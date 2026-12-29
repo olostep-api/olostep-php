@@ -17,6 +17,8 @@ final class Client
     public const MAX_SECONDS = 86_400.0;
     /** The environment variable that holds the API key when the constructor gets no key. */
     public const API_KEY_ENVIRONMENT_VARIABLE = 'OLOSTEP_API_KEY';
+    /** The HTTP header name for idempotent write requests. */
+    public const HEADER_IDEMPOTENCY_KEY = 'Idempotency-Key';
 
     private const USER_AGENT = 'olostep-php/' . self::VERSION;
     private const JSON_MEDIA_TYPE = 'application/json';
@@ -24,6 +26,10 @@ final class Client
     /** The longest pause between two checks of a cancellation token while a wait sleeps, in seconds. */
     private const CANCELLATION_CHECK_SECONDS = 0.1;
     private const UNSAFE_KEY_CHARACTERS = '/[\x00-\x20\x7f]/';
+    private const VALID_HEADER_NAME = '/^[!#$%&\'*+.^_`|~0-9A-Za-z-]+\z/';
+    private const UNSAFE_HEADER_CHARACTERS = '/[\r\n\x00]/';
+    private const RESERVED_HEADERS = ['authorization', 'proxy-authorization', 'host'];
+    private const MANAGED_HEADERS = ['accept', 'user-agent', 'content-type'];
     private const UNSAFE_PATH_CHARACTERS = '/[\x00-\x20\x7f?#\\\\]/';
     private const UNSAFE_DECODED_PATH_CHARACTERS = '/[\x00-\x20\x7f?#\\\\%]/';
     private const DOT_SEGMENT = '~(?:^|/)\.{1,2}(?:/|$)~';
@@ -183,12 +189,49 @@ final class Client
         }
     }
 
-    /** @return \Closure(): array<string,string> builds the headers of one request when the transport asks for them */
-    private function headers(bool $has_body): \Closure
+    /**
+     * Checks optional caller headers and refuses reserved headers (Authorization, Proxy-Authorization, Host) or control characters.
+     *
+     * @param ?array<array-key,mixed> $headers
+     * @return array<string,string>
+     */
+    private static function checkHeaders(#[\SensitiveParameter] ?array $headers): array
+    {
+        if ($headers === null) {
+            return [];
+        }
+        $normalized = [];
+        foreach ($headers as $name => $value) {
+            if (!is_string($name) || preg_match(self::VALID_HEADER_NAME, $name) !== 1 || !is_string($value) || trim($value) === '') {
+                throw new \InvalidArgumentException('Request headers must map valid HTTP header token names to non-blank string values.');
+            }
+            if (preg_match(self::UNSAFE_HEADER_CHARACTERS, $value) === 1) {
+                throw new \InvalidArgumentException('Request headers must not contain CR, LF, or NUL bytes.');
+            }
+            $lower = strtolower($name);
+            if (in_array($lower, self::RESERVED_HEADERS, true)) {
+                throw new \InvalidArgumentException('Reserved request header cannot be overridden.');
+            }
+            if (in_array($lower, self::MANAGED_HEADERS, true)) {
+                continue;
+            }
+            $normalized[$name] = $value;
+        }
+        return $normalized;
+    }
+
+    /**
+     * @param array<string,string> $extra_headers
+     * @return \Closure(): array<string,string> builds the headers of one request when the transport asks for them
+     */
+    private function headers(bool $has_body, array $extra_headers = []): \Closure
     {
         $authorization = $this->authorization;
-        return static function () use ($authorization, $has_body): array {
-            $headers = ['Authorization' => $authorization(), 'Accept' => self::JSON_MEDIA_TYPE, 'User-Agent' => self::USER_AGENT];
+        return static function () use ($authorization, $has_body, $extra_headers): array {
+            $headers = $extra_headers;
+            $headers['Authorization'] = $authorization();
+            $headers['Accept'] = self::JSON_MEDIA_TYPE;
+            $headers['User-Agent'] = self::USER_AGENT;
             if ($has_body) {
                 $headers['Content-Type'] = self::JSON_MEDIA_TYPE;
             }
@@ -201,25 +244,27 @@ final class Client
      * origin. There are no redirects and no retries.
      *
      * @param array<string,mixed> $query scalars or lists of scalars; a list repeats the key; null leaves a parameter out
+     * @param ?array<string,string> $headers optional extra headers such as Idempotency-Key; reserved headers are refused
      * @return APIResponse<mixed> decoded JSON, or the body string when decode_json is false
-     * @throws \InvalidArgumentException for an unsafe path, an unsupported method, a body on HEAD, or an associative
-     *     array as a query value
+     * @throws \InvalidArgumentException for an unsafe path, an unsupported method, a body on HEAD, a reserved header,
+     *     or an associative array as a query value
      * @throws RequestEncodingException when the body cannot be encoded as JSON
      * @throws APIException for a status outside 200 to 299
      * @throws InvalidResponseException when decode_json is true and a successful body is not JSON
      * @throws TransportException when the HTTP exchange fails
      */
-    public function raw(string $method, #[\SensitiveParameter] string $path, #[\SensitiveParameter] array $query = [], #[\SensitiveParameter] mixed $body = null, ?float $timeout = null, bool $decode_json = true): APIResponse
+    public function raw(string $method, #[\SensitiveParameter] string $path, #[\SensitiveParameter] array $query = [], #[\SensitiveParameter] mixed $body = null, ?float $timeout = null, bool $decode_json = true, #[\SensitiveParameter] ?array $headers = null): APIResponse
     {
         $method = strtoupper($method);
         self::checkMethod($method, $body !== null);
         self::checkPath($path);
+        $extra_headers = self::checkHeaders($headers);
         $request_timeout = $timeout ?? $this->timeout;
         self::checkSeconds($request_timeout, 'timeout');
         $query_string = self::query($query);
         $url = $this->base_url . $path . ($query_string === '' ? '' : '?' . $query_string);
         $encoded = self::encode($body);
-        $request = new TransportRequest($method, $url, $this->headers($encoded !== null), $encoded, $request_timeout);
+        $request = new TransportRequest($method, $url, $this->headers($encoded !== null, $extra_headers), $encoded, $request_timeout);
         return self::decode(($this->send)($request), $decode_json);
     }
 
@@ -257,15 +302,16 @@ final class Client
      * @template T of ResourceData
      * @param class-string<T> $model
      * @param array<string,mixed> $query scalars or lists of scalars; null leaves a parameter out
+     * @param ?array<string,string> $headers optional extra headers such as Idempotency-Key
      * @return APIResponse<T>
      * @throws InvalidResponseException when the body is not a JSON object or breaks the API contract of the model
      */
-    public function request(string $method, string $path, string $model, #[\SensitiveParameter] array $query = [], #[\SensitiveParameter] ?BodyRequest $body = null, ?float $timeout = null): APIResponse
+    public function request(string $method, string $path, string $model, #[\SensitiveParameter] array $query = [], #[\SensitiveParameter] ?BodyRequest $body = null, ?float $timeout = null, #[\SensitiveParameter] ?array $headers = null): APIResponse
     {
         if (!is_subclass_of($model, ResourceData::class)) {
             throw new \InvalidArgumentException('The model must extend ResourceData.');
         }
-        $response = $this->raw($method, $path, $query, $body, $timeout);
+        $response = $this->raw($method, $path, $query, $body, $timeout, headers: $headers);
         $object = $response->data();
         if (!$object instanceof \stdClass) {
             throw new InvalidResponseException($response->status, $response->headers, $response->rawBody());

@@ -23,8 +23,12 @@ final class CrawlPagesData extends ResourceData
      * pages of this response are always readable.
      */
     public readonly int|float|null $cursor;
-    /** external_urls and failed_urls, each a list of strings. */
+    /** external_urls and failed_urls, each a list of strings (deprecated by the API). */
     public readonly ?\stdClass $metadata;
+    /** @var ?list<string> external URLs collected across the crawl */
+    public readonly ?array $external_urls;
+    /** @var ?list<string> URLs that failed to scrape across the crawl */
+    public readonly ?array $failed_urls;
 
     /**
      * Reads and checks a response.
@@ -42,6 +46,8 @@ final class CrawlPagesData extends ResourceData
         $this->pages_count = $fields->requiredNumber('pages_count');
         $this->cursor = $fields->number('cursor');
         $this->metadata = $fields->object('metadata');
+        $this->external_urls = $fields->strings('external_urls');
+        $this->failed_urls = $fields->strings('failed_urls');
         foreach ($this->pages as $index => $page) {
             $row = $fields->nested($page, "pages[$index]");
             $row->requiredString('id');
