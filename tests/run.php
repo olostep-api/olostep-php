@@ -6,17 +6,19 @@ declare(strict_types=1);
 
 require __DIR__ . '/support.php';
 
-const TEST_GROUPS = ['wire', 'responses', 'client', 'diagnostics', 'requests', 'search', 'pagination', 'polling', 'release'];
-
-/** @return array<string,callable(): void> the tests of one group, loaded in their own scope */
-function testGroup(string $group): array
+/** @return array<string,callable(): void> the tests of one file, loaded in their own scope */
+function testFile(string $path): array
 {
-    return require __DIR__ . '/unit/' . $group . '.php';
+    return require $path;
 }
 
+$files = glob(__DIR__ . '/unit/*.php') ?: [];
+sort($files, SORT_STRING);
+ok($files !== [], 'No unit test files found under tests/unit/.');
+
 $tests = [];
-foreach (TEST_GROUPS as $group) {
-    foreach (testGroup($group) as $name => $test) {
+foreach ($files as $path) {
+    foreach (testFile($path) as $name => $test) {
         ok(!isset($tests[$name]), 'Duplicate test ' . $name);
         $tests[$name] = $test;
     }

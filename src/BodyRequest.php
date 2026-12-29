@@ -46,6 +46,10 @@ abstract class BodyRequest implements \JsonSerializable
         [$values, $extra] = $this->fieldsAndExtra();
         self::checkExtra(array_keys($values), array_keys($extra));
         foreach ($values as $key => $value) {
+            if ($value instanceof Clear) {
+                $values[$key] = null;
+                continue;
+            }
             if (is_array($value) && in_array($key, $this->objectFields(), true)) {
                 $values[$key] = (object) $value;
             }

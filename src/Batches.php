@@ -21,11 +21,12 @@ final class Batches extends Resource
     /**
      * Starts a batch: POST /v1/batches. It is billable. Save the ID to read the batch later.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<BatchData>
      */
-    public function create(#[\SensitiveParameter] BatchRequest $request): APIResponse
+    public function create(#[\SensitiveParameter] BatchRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::POST, self::PATH, BatchData::class, body: $request);
+        return $this->client->request(Method::POST, self::PATH, BatchData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**
@@ -42,11 +43,12 @@ final class Batches extends Resource
     /**
      * Changes the metadata of a batch: PATCH /v1/batches/{id}. An empty-string value removes that key.
      *
+     * @param ?string $idempotency_key optional Idempotency-Key header value
      * @return APIResponse<BatchData>
      */
-    public function updateMetadata(#[\SensitiveParameter] string $id, #[\SensitiveParameter] BatchMetadataRequest $request): APIResponse
+    public function updateMetadata(#[\SensitiveParameter] string $id, #[\SensitiveParameter] BatchMetadataRequest $request, #[\SensitiveParameter] ?string $idempotency_key = null): APIResponse
     {
-        return $this->client->request(Method::PATCH, self::PATH . '/' . self::id($id), BatchData::class, body: $request);
+        return $this->client->request(Method::PATCH, self::PATH . '/' . self::id($id), BatchData::class, body: $request, headers: self::idempotencyHeaders($idempotency_key));
     }
 
     /**
